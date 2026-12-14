@@ -1,0 +1,55 @@
+# CPU-образ: Ubuntu + PyTorch CPU + JAX CPU + MuJoCo Playground (без NVIDIA).
+# Сборка: docker build -t physicalai-sprint2-cpu -f environment/Dockerfile.sprint2-cpu .
+# Команды запуска этого варианта приведены в README.md.
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y \
+    xvfb \
+    x11vnc \
+    x11-xserver-utils \
+    fluxbox \
+    novnc \
+    python3-websockify \
+    python3 \
+    python3-pip \
+    libgl1-mesa-glx \
+    libgl1-mesa-dev \
+    libglu1-mesa \
+    libglu1-mesa-dev \
+    libosmesa6-dev \
+    libglew-dev \
+    libglfw3 \
+    libglfw3-dev \
+    libegl1-mesa-dev \
+    wget \
+    curl \
+    net-tools \
+    supervisor \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Match CPU wheels so the resolver does not substitute CUDA builds.
+RUN pip3 install --timeout 120 --no-cache-dir \
+    torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cpu
+
+# Match the training runtime and solve the dependency constraints together.
+RUN pip3 install --timeout 120 --no-cache-dir \
+    torch==2.6.0+cpu torchvision==0.21.0+cpu \
+    playground==0.1.0 rsl-rl-lib==5.0.0 brax==0.13.0 \
+    jax==0.6.2 jaxlib==0.6.2 mujoco==3.5.0 mujoco-mjx==3.5.0 \
+    "gymnasium[mujoco]==1.3.0" numpy==2.2.6 "imageio[ffmpeg]==2.37.3" \
+    pytest==9.1.1 tensorboard==2.21.0
+
+ENV DISPLAY=:99
+ENV MUJOCO_GL=glx
+ENV MUJOCO_PLAYGROUND_CPU_MJX_IMPL=jax
+
+COPY environment/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+
+WORKDIR /workspace
+
+EXPOSE 5900 6080
+
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
